@@ -44,7 +44,7 @@ The 2.1.7 core introduced changed-list reads for inventory/bank/quest data throu
 - `getListIfChanged` returns a stable SHA-256 stamp plus the current JSON, or `=` when the snapshot is unchanged.
 - `getGameObjects` returns a JSON array with one value per requested path, preserving order and nulls.
 
-The stamp is calculated from the current protocol-state snapshot. This avoids dependence on ActionScript or a browser UI thread while keeping the core's cache contract intact.
+The stamp is calculated from the current protocol-state snapshot. This avoids dependence on ActionScript or a browser UI thread while keeping the core's cache contract intact. The headless host also implements `IScriptOptionProfileResolver` as a read-only adapter over VibeSkua's shared `script_option_profiles.json`; it uses the current game account, the same hashed selection keys, and the Manager's script-key/storage rules.
 
 VibeSkua continues to evolve. Every submodule update must be followed by a build, host diagnostics, protocol contract tests, panel smoke tests, and the script-engine smoke test. Interface changes should be adapted at this boundary rather than by rewriting existing scripts.
 

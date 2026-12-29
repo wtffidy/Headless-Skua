@@ -31,6 +31,7 @@ internal static class HeadlessServices
         services.AddSingleton<IScreenshotService, HeadlessScreenshotService>();
 
         services.AddSingleton<IFlashUtil>(flash);
+        services.AddSingleton<IScriptOptionProfileResolver, HeadlessScriptOptionProfileResolver>();
         services.AddSingleton<ISettingsService, HeadlessSettingsService>();
         services.AddSingleton<IDialogService, HeadlessDialogService>();
         services.AddSingleton<HeadlessLogService>();

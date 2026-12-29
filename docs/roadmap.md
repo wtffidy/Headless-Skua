@@ -12,6 +12,7 @@
 - [x] CLI startup, script-on-start, diagnostics, and optional remote panel.
 - [x] Pin VibeSkua 2.1.7 source and align the host's informational version.
 - [x] Implement and smoke-test the 2.1.7 changed-list and multi-path read contracts.
+- [x] Resolve 2.1.7 per-account script-option profiles from the shared VibeSkua profile store.
 
 ## Next: prove live-game behavior
 

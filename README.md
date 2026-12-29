@@ -11,6 +11,7 @@ Headless Skua reuses the VibeSkua **2.1.7** core and script engine, but replaces
 - **Native AQW networking:** .NET TCP sockets and SmartFoxServer message framing.
 - **VibeSkua core reuse:** the existing script manager, script interfaces, account-options-aware starts, CoreBots-compatible API surface, and ButlerV5 plugin.
 - **2.1.7 compiler isolation:** scripts compile in a short-lived helper process using the same self-contained Headless Skua executable.
+- **Account script profiles:** the host reads VibeSkua's shared per-account profile selections without loading Avalonia.
 - **Protocol-backed game state:** inbound AQW packets update a local state model exposed through a headless implementation of `IFlashUtil`.
 - **CLI and unattended startup:** account/server selection, script-on-start, quiet logging, and Butler controls.
 - **Optional remote panel:** start/stop scripts, view status, and inspect logs from a browser on another device.

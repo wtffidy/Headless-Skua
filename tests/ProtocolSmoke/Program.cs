@@ -1,4 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using HeadlessSkua;
 using HeadlessSkua.Protocol;
+using Skua.Core.Models;
 using Newtonsoft.Json.Linq;
 using Skua.Core.Interfaces;
 using Skua.Core.Models.Items;
@@ -13,9 +18,50 @@ internal static class Program
     /// <returns>A zero exit code when the adapter contracts pass.</returns>
     private static async Task<int> Main()
     {
+        string dataRoot = Path.Combine(Path.GetTempPath(), $"HeadlessSkuaProfileSmoke_{Guid.NewGuid():N}");
+        Environment.SetEnvironmentVariable(ClientFileSources.DataDirVariable, dataRoot);
+
+        Directory.CreateDirectory(ClientFileSources.SkuaScriptsDIR);
+        Directory.CreateDirectory(ClientFileSources.SkuaOptionsDIR);
+        string scriptPath = Path.Combine(ClientFileSources.SkuaScriptsDIR, "ProfileSmoke.cs");
+        File.WriteAllText(scriptPath, "// profile smoke test");
+
         await using AqwProtocolSession session = new();
         using VirtualFlashUtil flash = new(session);
         IFlashUtil flashInterface = flash;
+        session.State.Username = "SmokeAccount";
+
+        HeadlessScriptOptionProfileResolver profileResolver = new(flash);
+        string scriptKey = Path.GetFileName(scriptPath);
+        string storage = "Profile_ProfileSmoke_12345678";
+        string accountHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("SMOKEACCOUNT")))[..16];
+        string selectionKey = $"{accountHash}|{scriptKey}";
+        string profilesPath = Path.Combine(ClientFileSources.SkuaOptionsDIR, "script_option_profiles.json");
+        string profilesJson = JsonSerializer.Serialize(new
+        {
+            Scripts = new Dictionary<string, object[]>
+            {
+                [scriptKey] = new object[]
+                {
+                    new { Name = "Farm profile", Storage = storage }
+                }
+            },
+            Selections = new Dictionary<string, string>
+            {
+                [selectionKey] = storage
+            }
+        });
+        File.WriteAllText(profilesPath, profilesJson);
+
+        if (profileResolver.CurrentAccount != "SmokeAccount"
+            || profileResolver.GetStorage(scriptPath) != storage
+            || profileResolver.GetName(scriptPath, storage) != "Farm profile"
+            || profileResolver.CanUse(scriptPath, storage) != true)
+            throw new InvalidOperationException("The headless resolver did not load the account's saved script profile.");
+
+        File.WriteAllText(profilesPath, "{\"Scripts\":{},\"Selections\":{}}");
+        if (profileResolver.GetStorage(scriptPath) is not null || profileResolver.CanUse(scriptPath, storage) != false)
+            throw new InvalidOperationException("The headless resolver did not reject a profile that no longer exists.");
 
         JArray? values = flashInterface.GetGameObjects("world.strMapName", "world.myAvatar.objData.intHP");
         if (values is null || values.Count != 2
@@ -49,7 +95,7 @@ internal static class Program
         if (changedItems.Count != 1 || changedItems[0]?["ItemID"]?.Value<int>() != 314)
             throw new InvalidOperationException("The changed list snapshot did not contain the updated item.");
 
-        Console.WriteLine("VibeSkua 2.1.7 protocol adapter smoke test passed.");
+        Console.WriteLine("VibeSkua 2.1.7 protocol and account-profile smoke tests passed.");
         return 0;
     }
 }
