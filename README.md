@@ -1,24 +1,24 @@
 # Headless Skua
 
-**A true headless AdventureQuest Worlds automation runtime built around the Skua engine and existing Skua scripts.**
+**A browser-free .NET host for the VibeSkua engine and existing AQW scripts.**
 
-Headless Skua is a standalone .NET 10 host for Skua. Instead of running heavy browser emulators, it connects directly to AQW's SmartFoxServer (SFS) via native TCP sockets using a pure protocol engine. The .NET host manages the game state, network synchronization, Skua services, autonomous script execution, plugins, and remote control.
+Headless Skua reuses the VibeSkua **2.1.7** core and script engine, but replaces the desktop Flash client with a native SmartFoxServer protocol session. It does not launch ActiveX, Flash, Ruffle, Chromium, Playwright, or Node.js.
 
-> **Status: Active Pure Protocol Runtime.** Ultra-lightweight (~50 MB RAM, near-0% CPU). Supports standard VibeSkua scripts, map transitions, combat rotations, quest chains, and drops.
+> **Status: Experimental pure-protocol runtime.** The host, script engine, protocol state adapter, CLI, and remote panel are implemented. Live-game compatibility still needs broader validation; the smoke tests do not establish complete parity with the regular VibeSkua client.
 
----
+## What it contains
 
-## Highlights
+- **Native AQW networking:** .NET TCP sockets and SmartFoxServer message framing.
+- **VibeSkua core reuse:** the existing script manager, script interfaces, CoreBots-compatible API surface, and ButlerV5 plugin.
+- **Protocol-backed game state:** inbound AQW packets update a local state model exposed through a headless implementation of `IFlashUtil`.
+- **CLI and unattended startup:** account/server selection, script-on-start, quiet logging, and Butler controls.
+- **Optional remote panel:** start/stop scripts, view status, and inspect logs from a browser on another device.
 
-- **Zero Flash / Zero Ruffle / Zero Chromium**: Connects directly via raw TCP sockets (`sock*.aq.com:5593`) using AQW's native XML/JSON protocol.
-- **Ultra-lightweight**: Drops memory consumption from ~450 MB down to **~50 MB RAM** with virtually no CPU overhead.
-- **Standalone Single-File Executable**: Compiles into a self-contained binary with no external browser, Playwright, Node.js, or runtime downloads required.
-- **Autonomous Script Execution**: Full compatibility with VibeSkua scripts (`Dailies`, `CoreBots`, combat rotations, map traversal, quest acceptance/turn-in, drops).
-- **Remote Web Dashboard**: Integrated lightweight web panel on port `8788` for starting/stopping scripts and live status/diagnostics.
-
----
+The protocol adapter follows the VibeSkua `IFlashUtil` contract. It also implements the 2.1.7 list-snapshot and multi-object read paths (`getListIfChanged` and `getGameObjects`) without needing a SWF.
 
 ## Build and run
+
+Requirements: Git and the .NET 10 SDK on Windows x64.
 
 On Windows, run:
 
@@ -26,138 +26,120 @@ On Windows, run:
 Build.bat
 ```
 
-The build script restores and builds the solution, then publishes the .NET host as a self-contained, single-file Windows x64 executable. No external browser drivers or web runtimes are downloaded. 
+The build script updates the repository and its VibeSkua submodule, restores and builds the solution, publishes a self-contained single-file Windows x64 executable, runs diagnostics, and launches Headless Skua.
 
-After a successful build, the output structure is clean and minimal:
+The output is intentionally small:
 
-```
-Build\
+```text
+Build\\
 ├── HeadlessSkua.exe
-├── plugins\
+├── plugins\\
 │   └── ButlerV5.dll
-└── panel\
+└── panel\\
     └── index.html
 ```
 
-The script can launch the published executable after a successful build, or you can run it directly:
+You can also run the published executable directly:
 
 ```bat
-Build\HeadlessSkua.exe run
+Build\\HeadlessSkua.exe run
 ```
 
-### Command-line options
+## Command-line use
 
-Run automatically with a specific saved account and server:
+Select a saved VibeSkua Manager account and server:
 
 ```bat
-Build\HeadlessSkua.exe run --account 3 --server Twilly
-Build\HeadlessSkua.exe run --account "MyAccount" --server Artix
+Build\\HeadlessSkua.exe run --account 3 --server Twilly
+Build\\HeadlessSkua.exe run --account "MyAccount" --server Artix
 ```
 
-Run an existing Skua C# script on startup:
+Run an existing Skua C# script at startup:
 
 ```bat
-Build\HeadlessSkua.exe run --script "Dailies/0AllDailies.cs"
-Build\HeadlessSkua.exe run --script "C:\path\to\YourScript.cs"
+Build\\HeadlessSkua.exe run --script "Dailies/0AllDailies.cs"
+Build\\HeadlessSkua.exe run --script "C:\\path\\to\\YourScript.cs"
 ```
 
-Combine options for completely unattended/headless startup:
+Combine the options for unattended startup:
 
 ```bat
-Build\HeadlessSkua.exe run --account 1 --server Twilly --script "Dailies/0AllDailies.cs" --quiet
-```
-
-Hide verbose debug packets while keeping Headless Skua prompts, status, and errors visible:
-
-```bat
-Build\HeadlessSkua.exe run --quiet
+Build\\HeadlessSkua.exe run --account 1 --server Twilly --script "Dailies/0AllDailies.cs" --quiet
 ```
 
 Run ButlerV5:
 
 ```bat
-Build\HeadlessSkua.exe -butler PlayerName
-Build\HeadlessSkua.exe -butler PlayerName 30m
-Build\HeadlessSkua.exe -butler PlayerName 02:00:00
-Build\HeadlessSkua.exe -butler stop
+Build\\HeadlessSkua.exe -butler PlayerName
+Build\\HeadlessSkua.exe -butler PlayerName 30m
+Build\\HeadlessSkua.exe -butler PlayerName 02:00:00
+Build\\HeadlessSkua.exe -butler stop
 ```
 
 An omitted Butler duration means follow indefinitely until stopped. Duration formats accept seconds, minutes, hours, days, or `HH:MM:SS`.
 
----
-
-## Console and login
-
 The terminal supports Midnight, Ember, and Neon themes:
 
 ```bat
-Build\HeadlessSkua.exe run --theme neon
-Build\HeadlessSkua.exe run --theme ember
-Build\HeadlessSkua.exe run --theme midnight
-Build\HeadlessSkua.exe run --no-color
+Build\\HeadlessSkua.exe run --theme neon
+Build\\HeadlessSkua.exe run --theme ember
+Build\\HeadlessSkua.exe run --theme midnight
+Build\\HeadlessSkua.exe run --no-color
 ```
 
-If VibeSkua Manager accounts are available, choose one from the numbered list (or pass `--account <name|index>`). Otherwise, choose manual login (`M`) and enter credentials. After authentication, select an online game server (or pass `--server <name|index>`). 
+## Protocol runtime
 
----
+The login flow obtains the AQW authentication details, then connects to the selected SmartFoxServer endpoint over TCP. The session handles the SmartFox handshake, reads null-delimited messages, decompresses supported server payloads, and routes game packets into `ProtocolGameState`.
 
-## AQW Socket Networking
+`VirtualFlashUtil` presents that state to Skua's normal services and scripts through the existing `IFlashUtil` API. Game actions are translated into protocol packets.
 
-Because Headless Skua is a pure protocol client running in .NET, it connects directly to Artix Entertainment's SmartFoxServer TCP cluster over port `5593`.
-
-- **Direct TCP Sockets**: No loopback proxies, WebSockets, or Websockify required.
-- **Protocol Codec**: Full native support for null-byte-delimited XML, raw text commands, and zlib-compressed SFS extension payloads (`%xt%` and JSON commands).
-- **Game State Synchronization**: Client-side state tracking handles coordinate navigation, cell jumping (`moveToCell`), monster HP reduction, mana regeneration, drops, and inventory caches natively.
-
----
+This is not a hidden copy of the AQW client: it does not execute the game's SWF. Protocol coverage and state fidelity must be verified against live AQW behavior. In particular, a successful build or script-engine smoke test is not proof that every login edge case, item action, quest flow, map transition, or combat mechanic behaves identically to the desktop client.
 
 ## Remote panel
 
-Headless Skua serves an embedded browser control panel on port **8788**. It is enabled by default and listens on localhost only:
+The host starts a control panel on port **8788**, bound to localhost by default:
 
-```bat
-Build\HeadlessSkua.exe run
+```text
+http://127.0.0.1:8788
 ```
 
-Open [http://127.0.0.1:8788](http://127.0.0.1:8788) on the host computer.
-
-To make the panel available to other devices on your home network or VPN, bind it to all interfaces:
+To expose it to devices on a trusted LAN or private VPN:
 
 ```bat
-Build\HeadlessSkua.exe run --remote
+Build\\HeadlessSkua.exe run --remote
 ```
 
-The panel prints the host's available IPv4 addresses at startup. Change the port with `--panel-port 8790`, or disable the panel entirely with `--no-panel`.
+You can change the port with `--panel-port 8790` or disable the panel with `--no-panel`.
 
-The panel exposes:
-- Real-time character readiness, map location, cell/pad coordinates, HP/MP, and connection status.
-- A script picker populated from the host's `%APPDATA%\VibeSkua\Scripts` folder, plus manual script path entry.
-- Start and stop controls for existing Skua C# scripts with detailed compilation diagnostics.
-- Start and stop for ButlerV5.
-- Live script, debug, and packet logs.
+The panel provides character/session status, installed-script browsing, script start/stop, Butler start/stop, and recent Script, Debug, and Flash logs. Script paths refer to files on the Headless Skua host, not the device displaying the panel.
 
-**Security Notice:** `--remote` binds to `0.0.0.0` without authentication. Use it only on a trusted LAN or private VPN, and never expose the port directly to the public internet.
-
----
+**Security:** the panel has no authentication in this version. `--remote` binds to all interfaces. Use it only on a trusted LAN/private VPN, keep the port closed to the public internet, and do not configure router port forwarding. Anyone who can reach it can use its controls.
 
 ## Plugins
 
-Headless Skua initializes Skua's plugin manager and discovers plugins from the standard VibeSkua plugin directory (`%APPDATA%\VibeSkua\plugins`) and the local `plugins` folder. Plugins requiring Avalonia/WPF desktop UI will not render windows in headless mode, but background logic and service hooks operate normally.
+Plugins are discovered from the normal VibeSkua plugin directory (`%APPDATA%\\VibeSkua\\plugins`) and the local `plugins` folder. Plugins that require Avalonia or another desktop UI cannot display windows in headless mode; background functionality may still work when its dependencies are available.
 
-ButlerV5 is bundled in the published `Build\plugins` folder.
+ButlerV5 is bundled in `Build\\plugins`.
 
----
+## Build validation
 
-## Requirements
+The Windows GitHub Actions workflow currently checks:
 
-- Git
-- .NET 10 SDK
-- Windows x64 for the published executable
+- Restore, build, and self-contained publish against the pinned VibeSkua 2.1.7 source.
+- Host diagnostics.
+- The 2.1.7 protocol adapter contract for changed-list snapshots and multi-path reads.
+- Remote panel API startup and the unauthenticated status response.
+- Script-engine startup and a minimal script execution smoke test.
 
-The published executable in `Build\` is completely self-contained and does not require a pre-installed .NET runtime on target machines. `Build.bat` requires the .NET 10 SDK to compile and publish.
+The automated checks do **not** perform a live AQW login or prove full gameplay compatibility. That needs a separate test against a real account and server.
 
-For manual development builds:
-```bash
+## Development
+
+Initialize the pinned VibeSkua submodule and build:
+
+```bat
 git submodule update --init --recursive
 dotnet build HeadlessSkua.sln --configuration Release
 ```
+
+The host targets .NET 10 and currently publishes for Windows x64.

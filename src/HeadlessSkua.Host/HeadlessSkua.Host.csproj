@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>HeadlessSkua</AssemblyName>
     <!-- Match the vendored VibeSkua core version so scripts see the correct client version. -->
-    <InformationalVersion>2.1.5</InformationalVersion>
+    <InformationalVersion>2.1.7</InformationalVersion>
     <ApplicationIcon>../../HeadLessSkua.ico</ApplicationIcon>
     <RootNamespace>HeadlessSkua</RootNamespace>
     <PublishSingleFile>true</PublishSingleFile>

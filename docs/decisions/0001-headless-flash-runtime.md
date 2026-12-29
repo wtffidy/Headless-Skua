@@ -1,9 +1,9 @@
 # ADR 0001: Headless Flash runtime
 
-- **Status:** Proposed; proof of concept required
+- **Status:** Superseded by the pure-protocol implementation (see current architecture)
 - **Date:** 2026-11-10
 
-## Context
+## Historical decision\n\nThis ADR records the initial Ruffle/Chromium hypothesis. It is retained for project history only; the current implementation uses direct SmartFox TCP networking and does not load a SWF.\n\n## Context
 
 VibeSkua currently hosts its ActionScript client through the Windows ActiveX Shockwave Flash control. Its implementation depends on COM interop, WinForms hosting, and a desktop application startup path. That is incompatible with the goal of running the game without a visible window or interactive desktop.
 

@@ -1,92 +1,76 @@
 # Architecture
 
-## Design objective
+## Goal
 
-Run the existing Skua automation engine and scripts without requiring an interactive desktop client. The headless host owns process lifetime and infrastructure; it must not become a second implementation of every Skua game operation.
+Run the existing VibeSkua script engine and scripts without the desktop application or a rendered AQW client. The host owns process lifetime, authentication, protocol networking, state projection, and headless infrastructure. It should reuse Skua services rather than reimplement script-facing game operations unnecessarily.
 
-## Proposed component boundaries
+## Runtime layout
 
 ```text
 HeadlessSkua.Host
-  ├── CLI / configuration / logging / shutdown
-  ├── Session manager
-  │     └── Game session (one isolated account)
-  │           ├── Headless game runtime
-  │           │     ├── Ruffle ActionScript player
-  │           │     └── Browser/network container
-  │           ├── Runtime bridge (IFlashUtil adapter)
-  │           └── Skua service provider
-  │                 ├── Existing Skua.Core
-  │                 ├── Existing script API
-  │                 └── Existing CoreBots scripts
-  └── Optional control API (later)
+  ├── CLI / settings / logging / shutdown
+  ├── Login flow
+  │     └── AQW authentication client
+  ├── Game session
+  │     ├── SFS TCP client
+  │     ├── SmartFox protocol session
+  │     ├── ProtocolGameState
+  │     └── VirtualFlashUtil (IFlashUtil adapter)
+  ├── Headless dependency-injection composition root
+  │     ├── VibeSkua 2.1.7 Skua.Core
+  │     ├── ScriptManager / ScriptInterface
+  │     ├── existing script helpers and services
+  │     └── plugin manager / ButlerV5
+  └── Optional localhost/LAN control panel
 ```
 
-## Reuse strategy
+There is no AQW SWF execution in this architecture: no ActiveX, Flash, Ruffle, Chromium, Playwright, or Node.js dependency.
 
-The existing VibeSkua repository already separates much of the automation engine from its desktop application:
+## Protocol boundary
 
-- `Skua.Core` contains script management, game-facing services, and script helpers.
-- `Skua.Core.Interfaces` contains contracts including `IFlashUtil`.
-- `Skua.Core.Models` and `Skua.Core.Utils` provide shared types and utilities.
-- `Skua.App.Avalonia` supplies the current desktop composition root and the Windows ActiveX Flash implementation.
+- `AqwAuthClient` obtains the authentication data used to enter the game.
+- `SfsClient` owns the TCP connection, null-delimited message framing, send serialization, and receive loop.
+- `AqwProtocolSession` performs the SmartFox handshake, connects the authenticated account, and dispatches inbound packets.
+- `ProtocolGameState` projects received packets into player, map, inventory, bank, quest, monster, and combat state.
+- `VirtualFlashUtil` exposes the protocol state to Skua through `IFlashUtil` and translates script-facing calls into game packets.
 
-The headless host should reference the reusable core projects, not the Avalonia application. It will provide its own dependency-injection composition root and replace infrastructure services that currently depend on UI types.
+The state model is a projection of packets the host has observed. It must not invent success when the server has not confirmed an action. When packet coverage is missing, return an explicit unsupported/failure result where the API allows it, and log the gap.
 
-## Runtime adapter
+## VibeSkua 2.1.7 compatibility
 
-The existing `IFlashUtil` contract is the compatibility seam for calls between C# and the SWF. The current implementation uses the Windows ActiveX/COM control and receives ActionScript callbacks through its FlashCall event.
+The host pins `wtffidy/VibeSkua` as a submodule and records the exact expected revision in CI. The host's `InformationalVersion` is kept aligned with the vendored core version so scripts see the matching client version.
 
-The new implementation must preserve the observable behavior of this contract:
+The 2.1.7 core introduced changed-list reads for inventory/bank/quest data through `getListIfChanged`, and added `IFlashUtil.GetGameObjects` for ordered multi-path reads. The protocol adapter implements both contracts:
+- `getListIfChanged` returns a stable SHA-256 stamp plus the current JSON, or `=` when the snapshot is unchanged.
+- `getGameObjects` returns a JSON array with one value per requested path, preserving order and nulls.
 
-- Initialize the SWF and wait for the game client to become ready.
-- Invoke named ActionScript functions with compatible argument and return-value conversion.
-- Receive ActionScript-to-host callbacks.
-- Preserve null, boolean, number, string, array, and object conversion.
-- Serialize calls safely; the browser runtime is an event-driven environment.
-- Cancel or fail pending calls cleanly when a session shuts down.
+The stamp is calculated from the current protocol-state snapshot. This avoids dependence on ActionScript or a browser UI thread while keeping the core's cache contract intact.
 
-Do not change the public script API merely to accommodate a runtime implementation detail. If the current interface proves too synchronous or too broad, introduce a lower-level asynchronous runtime contract and keep an adapter for `IFlashUtil`.
+VibeSkua continues to evolve. Every submodule update must be followed by a build, host diagnostics, protocol contract tests, panel smoke tests, and the script-engine smoke test. Interface changes should be adapted at this boundary rather than by rewriting existing scripts.
 
-## First runtime candidate
+## Dependency injection
 
-Use Ruffle's web player hosted in Playwright-controlled Chromium running in headless mode. This avoids a visible window and avoids embedding the legacy ActiveX control.
+The headless composition root registers the reusable Skua core and replaces desktop-only infrastructure. It must not register Avalonia application windows or services.
 
-The browser process is an implementation detail of a game session. It is not a user-facing browser and must not require a desktop window manager.
-
-The proof of concept must validate:
-
-1. The actual Skua SWF loads in Ruffle.
-2. The required AQW network and asset requests work.
-3. The SWF can call a JavaScript bridge function.
-4. .NET can invoke an ActionScript callback exposed by the SWF.
-5. Calls preserve the XML/value semantics expected by `IFlashUtil`.
-6. The game remains functional when Chromium is headless.
-
-Ruffle's ExternalInterface/networking behavior must be configured deliberately. Do not assume that a generic browser page is equivalent to the ActiveX host.
-
-## Session isolation
-
-The first milestone is one session. Multi-account support comes after the runtime and lifecycle are stable.
-
-Each future session must own its own browser context/page, runtime bridge, service provider, script manager, cancellation lifetime, logs, and account state. Do not share mutable game-facing singleton services between accounts.
-
-## Desktop service replacement
-
-The desktop composition root registers services for dialogs, file pickers, dispatchers, windows, hotkeys, and other UI facilities. The headless composition root must not register Avalonia types.
-
-For each service dependency, choose one of:
-
+For each UI dependency, choose one of:
 - A headless implementation with equivalent useful behavior.
-- A no-op implementation only when the operation is genuinely optional.
-- An explicit unsupported-operation result when a script asks for an inherently interactive action.
+- A no-op only when the operation is genuinely optional.
+- An explicit unsupported-operation result when a script requests an inherently interactive operation.
 
-Avoid silent no-op behavior for game actions or script operations.
+Avoid silent no-op behavior for game actions. In particular, screenshots cannot be captured from a nonexistent desktop surface, and plugins requiring UI cannot show their windows.
+
+## Session isolation and lifecycle
+
+The current host runs one account/session per process. Each session owns its protocol connection, game state, IFlashUtil adapter, cancellation lifetime, logs, and script runtime.
+
+Multi-account support should use isolated service scopes. Do not share mutable game-facing singleton services between accounts.
+
+Shutdown must cancel login, stop scripts, close the TCP socket, detach event handlers, dispose services, and leave no background receive task running.
 
 ## Security and operations
 
-- Never log passwords, session tokens, or authentication payloads.
-- Store credentials outside source control and restrict access to configuration files.
-- Keep per-session logs separate and redact sensitive fields.
-- Support cancellation and graceful shutdown at host and session levels.
-- Do not expose a control API on a public interface by default.
+- Never log passwords, authentication tokens, or raw credential payloads.
+- Keep account secrets outside source control and restrict access to local configuration files.
+- Keep the control panel bound to loopback by default.
+- Treat `--remote` as trusted-network-only until authentication and authorization are implemented.
+- Keep per-session logs separate when multi-session support is added.

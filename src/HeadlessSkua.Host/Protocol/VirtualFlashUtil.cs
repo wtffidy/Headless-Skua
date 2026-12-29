@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Dynamic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Xml.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -564,6 +566,57 @@ public sealed class VirtualFlashUtil : IFlashUtil
             return ConvertValue(false, type);
         }
 
+        // Skua 2.1.7 reads large lists through a stamp. The protocol host has no Flash UI thread,
+        // so a deterministic hash of the current in-memory JSON provides the same changed/unchanged contract.
+        if (function == "getListIfChanged" && args.Length >= 3
+            && args[0] is string listPath
+            && args[1] is string listKind)
+        {
+            string? json = GetGameObject(listPath);
+            if (json is null)
+                return ConvertValue(null, type);
+
+            string stamp = CreateListStamp(listKind, json);
+            string? previousStamp = args[2]?.ToString();
+            string snapshot = string.Equals(stamp, previousStamp, StringComparison.Ordinal)
+                ? "="
+                : $"{stamp}|{json}";
+
+            return ConvertValue(snapshot, type);
+        }
+
+        // IFlashUtil.GetGameObjects is a 2.1.7 API addition. Preserve its ordered JSON-array result.
+        if (function == "getGameObjects")
+        {
+            JArray values = new();
+            foreach (object? pathValue in args)
+            {
+                if (pathValue is not string path || string.IsNullOrWhiteSpace(path))
+                {
+                    values.Add(JValue.CreateNull());
+                    continue;
+                }
+
+                string? json = GetGameObject(path);
+                if (string.IsNullOrWhiteSpace(json) || json is "null" or "undefined")
+                {
+                    values.Add(JValue.CreateNull());
+                    continue;
+                }
+
+                try
+                {
+                    values.Add(JToken.Parse(json));
+                }
+                catch (JsonReaderException)
+                {
+                    values.Add(JValue.CreateNull());
+                }
+            }
+
+            return ConvertValue(values.ToString(Formatting.None), type);
+        }
+
         // Object queries via Call
         if (function == "getGameObject" && args.Length > 0 && args[0] is string getPath)
         {
@@ -992,6 +1045,18 @@ public sealed class VirtualFlashUtil : IFlashUtil
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Creates the change token consumed by Skua's FlashListReader.
+    /// </summary>
+    /// <param name="kind">The list kind, such as items or quests.</param>
+    /// <param name="json">The current serialized list.</param>
+    /// <returns>A stable SHA-256 token for the current list snapshot.</returns>
+    private static string CreateListStamp(string kind, string json)
+    {
+        byte[] payload = Encoding.UTF8.GetBytes($"{kind}\n{json}");
+        return Convert.ToHexString(SHA256.HashData(payload));
     }
 
     private static object? ConvertValue(object? value, Type targetType)

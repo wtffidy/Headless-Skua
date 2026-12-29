@@ -21,7 +21,7 @@ internal static class HeadlessServices
     /// Adds the existing Skua core, script helpers, and headless service implementations.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
-    /// <param name="flash">The active Ruffle-backed Flash compatibility adapter.</param>
+    /// <param name="flash">The active native-protocol IFlashUtil adapter.</param>
     /// <returns>The configured service collection.</returns>
     public static IServiceCollection AddHeadlessSkua(this IServiceCollection services, IFlashUtil flash)
     {

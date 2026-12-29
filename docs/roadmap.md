@@ -1,60 +1,49 @@
 # Roadmap
 
-## Phase 0 — Repository and architecture
+## Current baseline
 
-- [x] Establish standalone repository and .NET 10 solution.
-- [x] Document component boundaries and the current runtime hypothesis.
-- [ ] Add build and CI workflows.
-- [ ] Confirm licensing and redistribution requirements for all runtime assets.
+- [x] Separate .NET 10 host and solution.
+- [x] Native SmartFox TCP client and null-delimited framing.
+- [x] AQW authentication flow and SmartFox login handshake.
+- [x] Protocol packet routing and in-memory player/map/inventory/quest state.
+- [x] `IFlashUtil` compatibility adapter with script-facing game calls.
+- [x] Headless dependency-injection composition root and script manager.
+- [x] ButlerV5 plugin discovery and bundled plugin packaging.
+- [x] CLI startup, script-on-start, diagnostics, and optional remote panel.
+- [x] Pin VibeSkua 2.1.7 source and align the host's informational version.
+- [x] Implement and smoke-test the 2.1.7 changed-list and multi-path read contracts.
 
-## Phase 1 — Prove the headless game runtime
+## Next: prove live-game behavior
 
-- [ ] Add a small Ruffle + headless Chromium proof of concept.
-- [ ] Load the exact SWF used by Skua.
-- [ ] Confirm SWF networking, asset loading, and startup behavior.
-- [ ] Prove ActionScript-to-JavaScript-to-.NET callbacks.
-- [ ] Prove .NET-to-ActionScript calls and compatible value conversion.
-- [ ] Capture useful browser, console, and Ruffle diagnostics.
-- [ ] Decide whether the browser-backed runtime is viable before expanding the host.
+- [ ] Run a real account login against a live AQW server and verify the complete login/world-ready sequence.
+- [ ] Compare protocol state with the desktop client for level, currencies, HP/MP, map/cell, player identity, and connection state.
+- [ ] Validate map changes, room changes, cell movement, reconnect, and disconnect handling.
+- [ ] Validate inventory, bank, house inventory, equip, sell, drops, and item quantity updates.
+- [ ] Validate quest loading, accepting, progress, completion, and turn-in.
+- [ ] Validate monster targeting, auto attack, skills, combat state, death, and respawn.
+- [ ] Run representative existing CoreBots scripts without changing their source.
+- [ ] Add captured-packet fixtures and deterministic parser tests for every supported packet family.
 
-**Exit condition:** the real client can start headlessly and the bridge can perform representative Skua calls in both directions.
+## Keep current with VibeSkua
 
-## Phase 2 — Runtime adapter
+- [ ] Review every upstream release and update the submodule intentionally.
+- [ ] Adapt new `IFlashUtil`, script-interface, model, and service contracts at the host boundary.
+- [ ] Recheck headless service registrations whenever `Skua.Core.AppStartup.Services` or script constructors change.
+- [ ] Test ButlerV5 against the updated core and confirm unsupported UI dependencies fail clearly.
 
-- [ ] Implement a runtime-neutral bridge contract.
-- [ ] Implement the Ruffle/Chromium runtime.
-- [ ] Implement an `IFlashUtil` compatibility adapter.
-- [ ] Add lifecycle, timeout, cancellation, and serialization tests.
-- [ ] Verify game state reads and game actions against the real SWF.
+## Reliability and operations
 
-## Phase 3 — Reuse Skua core and scripts
-
-- [ ] Reference the minimum reusable VibeSkua projects.
-- [ ] Build a headless dependency-injection composition root.
-- [ ] Replace UI-bound services with headless implementations.
-- [ ] Register the existing script API and script manager.
-- [ ] Load and execute a simple existing Skua script.
-- [ ] Run representative CoreBots scripts without editing their source.
-- [ ] Identify and isolate any unavoidable compatibility gaps.
-
-## Phase 4 — Reliable single-account host
-
-- [ ] Add account configuration without committing secrets.
-- [ ] Add session startup, readiness checks, stop, and restart.
-- [ ] Add reconnect and disconnect handling.
-- [ ] Add structured per-session logging and diagnostics.
-- [ ] Add a non-interactive CLI workflow suitable for scheduled jobs.
-
-## Phase 5 — Multiple sessions and automation
-
-- [ ] Introduce isolated per-account service scopes.
-- [ ] Run multiple independent game sessions.
-- [ ] Add resource limits and session health monitoring.
-- [ ] Add an optional local control API.
-- [ ] Add service-mode and container deployment support where practical.
+- [ ] Add explicit reconnect/backoff and clean session restart behavior.
+- [ ] Add protocol timeouts, malformed-packet handling, and bounded receive buffers.
+- [ ] Redact secrets from diagnostics and improve structured per-session logs.
+- [ ] Add panel authentication before supporting remote access outside a trusted private network.
+- [ ] Add account-scoped configuration and secure credential storage.
+- [ ] Add isolated multi-session support only after one session is stable.
+- [ ] Evaluate Windows service/container hosting after lifecycle and multi-session behavior are proven.
 
 ## Non-goals
 
 - Rebuilding the Avalonia desktop UI.
-- Rewriting CoreBots or the Skua scripting API without a demonstrated compatibility need.
-- Claiming full headless support until the real game client and script bridge pass integration tests.
+- Running a hidden copy of the AQW SWF.
+- Rewriting CoreBots or the public Skua script API without a demonstrated compatibility need.
+- Claiming complete AQW compatibility based only on compilation or synthetic smoke tests.

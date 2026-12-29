@@ -26,7 +26,7 @@ jobs:
       - name: Verify VibeSkua submodule checkout
         shell: pwsh
         run: |
-          $expected = "0cdcc8fea81fc7417527c5814e6a670f42c34ca1"
+          $expected = "b40da0223d56ac1197d7adfefe9338e1f1d79dfb"
           $actual = (git -C vendor/VibeSkua rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw "VibeSkua submodule was not checked out." }
           if ($actual -ne $expected) { throw "Unexpected VibeSkua revision: $actual (expected $expected)." }
@@ -41,6 +41,9 @@ jobs:
 
       - name: Build
         run: dotnet build HeadlessSkua.sln --configuration Release --no-restore
+
+      - name: Smoke test Skua 2.1.7 protocol adapters
+        run: dotnet run --project tests/ProtocolSmoke/ProtocolSmoke.csproj --configuration Release
 
       - name: Check host diagnostics
         run: dotnet run --project src/HeadlessSkua.Host --configuration Release --no-build -- doctor
