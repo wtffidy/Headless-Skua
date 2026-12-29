@@ -567,7 +567,7 @@ internal sealed class RemotePanelHost : IAsyncDisposable
             EnsureTraceListener();
             _scriptManager.SetLoadedScript(fullPath);
             _scriptManager.SilentConfig = true;
-            Exception? exception = await _scriptManager.StartScript();
+            Exception? exception = await _scriptManager.StartScriptWithAccountOptions();
             if (exception is not null)
             {
                 string message = string.IsNullOrWhiteSpace(exception.Message)

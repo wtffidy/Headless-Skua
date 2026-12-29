@@ -22,6 +22,16 @@ internal static class Program
     /// <returns>A process exit code indicating success or failure.</returns>
     private static async Task<int> Main(string[] args)
     {
+        // The compiler helper shares this executable. Handle its private stdio protocol before
+        // initializing the console, otherwise a banner or log line would corrupt the JSON stream.
+        if (args.Length == 1 && string.Equals(args[0], Skua.Core.CompilerWorker.Argument, StringComparison.Ordinal))
+        {
+            Skua.Core.CompilerWorker.RunServer(Console.OpenStandardInput(), Console.OpenStandardOutput());
+            return 0;
+        }
+
+        Skua.Core.CompilerWorker.ExecutablePath = Environment.ProcessPath;
+
         HeadlessConsole.Init(args);
         HeadlessConsole.Banner(Version);
 
@@ -247,7 +257,8 @@ internal static class Program
                     Trace.Listeners.Add(new ConsoleTraceListener());
                     Trace.AutoFlush = true;
 
-                    Exception? scriptException = await scriptManager.StartScript();
+                    Exception? scriptException = await scriptManager.StartScriptWithAccountOptions();
+                    HeadlessConsole.Info($"VibeSkua compiler helper has handled {Skua.Core.CompilerWorker.HelperResults} compilation(s).");
 
                     if (scriptException is not null)
                     {

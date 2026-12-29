@@ -175,7 +175,7 @@ jobs:
             while ([DateTime]::UtcNow -lt $deadline) {
               if (Test-Path $stdout) {
                 $output = Get-Content $stdout -Raw
-                if ($output -match "Remote panel listening on port 8788" -and $output -match "Headless Skua script engine smoke test passed." -and $output -match "Script execution stopped.") {
+                if ($output -match "Remote panel listening on port 8788" -and $output -match "Headless Skua script engine smoke test passed." -and $output -match "VibeSkua compiler helper has handled [1-9][0-9]* compilation" -and $output -match "Script execution stopped.") {
                   $started = $true
                   break
                 }

@@ -40,7 +40,7 @@ The state model is a projection of packets the host has observed. It must not in
 
 The host pins `wtffidy/VibeSkua` as a submodule and records the exact expected revision in CI. The host's `InformationalVersion` is kept aligned with the vendored core version so scripts see the matching client version.
 
-The 2.1.7 core introduced changed-list reads for inventory/bank/quest data through `getListIfChanged`, and added `IFlashUtil.GetGameObjects` for ordered multi-path reads. The protocol adapter implements both contracts:
+The 2.1.7 core introduced changed-list reads for inventory/bank/quest data through `getListIfChanged`, added `IFlashUtil.GetGameObjects` for ordered multi-path reads, and moved script compilation into a short-lived helper process. The host handles the `--compile-worker` mode before console initialization, points `CompilerWorker.ExecutablePath` at its own executable, and uses `StartScriptWithAccountOptions` for CLI and panel starts so account-specific options are respected when a resolver is available. The protocol adapter implements both read contracts:
 - `getListIfChanged` returns a stable SHA-256 stamp plus the current JSON, or `=` when the snapshot is unchanged.
 - `getGameObjects` returns a JSON array with one value per requested path, preserving order and nulls.
 
