@@ -17,7 +17,7 @@ public sealed class HeadlessScriptOptionProfileResolver : IScriptOptionProfileRe
 {
     private const string ProfilesFileName = "script_option_profiles.json";
     private const string ProfileStoragePrefix = "Profile_";
-    private const string NoLegacyOwner = string.Empty;
+    private const string NoLegacyOwner = "";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
